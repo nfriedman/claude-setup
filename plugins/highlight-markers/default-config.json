@@ -1,0 +1,71 @@
+{
+  "enabled": false,
+  "categories": [
+    {
+      "id": "action",
+      "marker": "▶ ACTION:",
+      "when": "Something the user must do or decide (run a command, approve, answer a question).",
+      "example": "Choose whether to run the migration tonight or rewrite it first.",
+      "color": "#1a1a1a",
+      "background": "#ffd75f",
+      "bold": true,
+      "dim": false,
+      "scope": "line",
+      "enabled": true
+    },
+    {
+      "id": "risk",
+      "marker": "⚠ RISK:",
+      "when": "A real problem, failure, or danger the user should know about (failing tests, data risk, something broken).",
+      "example": "The new index could lock the exams table for a few minutes.",
+      "color": "#ff5f5f",
+      "background": "",
+      "bold": true,
+      "dim": false,
+      "scope": "line",
+      "enabled": true
+    },
+    {
+      "id": "key",
+      "marker": "★ KEY:",
+      "when": "The single most important takeaway or answer.",
+      "example": "The release works on staging and can go to prod.",
+      "color": "#5fd7ff",
+      "background": "",
+      "bold": true,
+      "dim": false,
+      "scope": "line",
+      "enabled": true
+    },
+    {
+      "id": "done",
+      "marker": "✓ DONE:",
+      "when": "A completed, verified result.",
+      "example": "Health checks pass on both targets.",
+      "color": "#87d787",
+      "background": "",
+      "bold": false,
+      "dim": false,
+      "scope": "line",
+      "enabled": true
+    },
+    {
+      "id": "fyi",
+      "marker": "· FYI:",
+      "when": "Background detail, routine notes, what was checked along the way.",
+      "example": "The deploy took 11 minutes, mostly the ALB drain wait.",
+      "color": "#808080",
+      "background": "",
+      "bold": false,
+      "dim": true,
+      "scope": "line",
+      "enabled": true
+    }
+  ],
+  "rules": {
+    "frequency": "sparingly",
+    "actionsLast": true,
+    "maxMarked": 0,
+    "extra": ""
+  }
+}

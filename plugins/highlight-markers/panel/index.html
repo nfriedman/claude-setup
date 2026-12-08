@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reply Highlighter</title>
+<style>
+  :root {
+    --bg: #f5f4f0; --panel: #ffffff; --ink: #1d1d1f; --muted: #6e6e74; --line: #e4e2dc;
+    --accent: #c96442; --accent-soft: #f6e3db; --ok: #2e7d4f; --bad: #b3261e;
+    --term: #17171b; --term-ink: #e8e8ea; --term-muted: #8a8a92;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #131315; --panel: #1d1d21; --ink: #ececee; --muted: #9a9aa2; --line: #2d2d33; --accent-soft: #3a2620; --term: #0b0b0d; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 28px 16px 110px; }
+  h1 { font-size: 24px; margin: 0; }
+  .tag { color: var(--muted); margin: 2px 0 18px; }
+
+  /* tabs */
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 20px; overflow-x: auto; }
+  .tab { border: none; background: none; font: inherit; color: var(--muted); padding: 10px 14px; cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
+  .tab.on { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+  .pane { display: none; } .pane.on { display: block; }
+
+  /* terminal look */
+  .term { background: var(--term); color: var(--term-ink); border-radius: 10px; padding: 14px 16px; font: 13px/1.75 ui-monospace, Menlo, monospace; }
+  .step .term { min-height: 250px; }
+  .term .l { white-space: pre-wrap; }
+  .term .gap { height: 8px; }
+  .term .dimtxt { color: var(--term-muted); }
+  .badge { outline: 2px dashed #ffb86b; outline-offset: 1px; border-radius: 3px; }
+
+  /* how it works */
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .step h3 { margin: 0 0 8px; font-size: 15px; display: flex; gap: 8px; align-items: center; }
+  .num { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 13px; }
+  .step p { margin: 8px 2px 0; color: var(--muted); font-size: 13.5px; }
+  .knobs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 22px; }
+  .knob { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; cursor: pointer; }
+  .knob:hover { border-color: var(--accent); }
+  .knob b { display: block; } .knob span { color: var(--muted); font-size: 13.5px; }
+
+  /* look tab */
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .card.off { opacity: .45; }
+  .card .term { border-radius: 0; min-height: 0; padding: 12px 14px; }
+  .card .body { padding: 12px 14px; display: grid; gap: 10px; }
+  .line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .line .lbl { width: 56px; font-size: 13px; color: var(--muted); }
+  .pill { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .pill button { border: none; background: none; font: inherit; font-size: 13px; padding: 4px 10px; cursor: pointer; color: var(--muted); }
+  .pill button.on { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+  .swatch { position: relative; width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); overflow: hidden; cursor: pointer; }
+  .swatch input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  .swatch.none { background: repeating-linear-gradient(45deg, transparent 0 5px, var(--line) 5px 7px); }
+  .x { font-size: 12px; color: var(--muted); cursor: pointer; border: none; background: none; padding: 0 2px; }
+  .switch { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); cursor: pointer; }
+  .card-head { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .card-head input[type=text] { font: 600 13px ui-monospace, Menlo, monospace; border: 1px solid transparent; background: none; color: var(--ink); padding: 3px 4px; border-radius: 5px; width: 140px; }
+  .card-head input[type=text]:hover, .card-head input[type=text]:focus { border-color: var(--line); background: var(--bg); }
+  .add { display: grid; place-items: center; min-height: 160px; border: 2px dashed var(--line); border-radius: 12px; background: none; color: var(--muted); font: inherit; cursor: pointer; }
+  .add:hover { border-color: var(--accent); color: var(--ink); }
+
+  /* when tab */
+  .rule { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  .rule .mk { font: 600 13px ui-monospace, Menlo, monospace; margin-bottom: 6px; display: block; }
+  textarea, input[type=number], input.ex { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; width: 100%; resize: vertical; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  h2 { font-size: 16px; margin: 22px 0 10px; }
+  .hint { color: var(--muted); font-size: 13.5px; margin: 0 0 10px; }
+
+  /* try tab */
+  .cmd { display: flex; gap: 8px; align-items: stretch; }
+  .cmd code { flex: 1; background: var(--term); color: var(--term-ink); padding: 12px 14px; border-radius: 8px; font-size: 13px; overflow-x: auto; white-space: nowrap; }
+  .btn { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+  .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 16px; }
+  .fact { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; font-size: 14px; }
+  .fact b { display: block; margin-bottom: 2px; }
+  pre { background: var(--term); color: var(--term-ink); padding: 12px; border-radius: 8px; overflow: auto; font-size: 12.5px; max-height: 460px; margin: 6px 0 18px; }
+
+  .tech { margin-top: 22px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px 16px; }
+  .tech summary { cursor: pointer; font-weight: 600; padding: 10px 0; }
+  .tech dl { display: grid; grid-template-columns: 170px 1fr; gap: 10px 16px; margin: 4px 0 14px; font-size: 14px; }
+  .tech dt { color: var(--muted); }
+  .tech dd { margin: 0; }
+  .tech code { font-size: 12.5px; background: var(--bg); padding: 1px 5px; border-radius: 4px; }
+  .ok { color: var(--ok); } .meh { color: #b7791f; }
+  @media (max-width: 760px) { .tech dl { grid-template-columns: 1fr; } }
+  .head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .head > div:first-child { flex: 1; min-width: 240px; }
+  .master { display: flex; align-items: center; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 6px 8px 6px 16px; cursor: pointer; user-select: none; font-weight: 600; }
+  .knobsw { width: 46px; height: 26px; border-radius: 999px; background: var(--line); position: relative; transition: background .15s; }
+  .knobsw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: left .15s; }
+  .master.is-on .knobsw { background: var(--ok); }
+  .master.is-on .knobsw::after { left: 23px; }
+  .offnote { display: none; background: var(--accent-soft); border-radius: 10px; padding: 10px 14px; margin: -6px 0 18px; font-size: 14px; }
+  body.is-off .offnote { display: block; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--panel); border-top: 1px solid var(--line); padding: 12px 16px; }
+  .bar-in { max-width: 1040px; margin: 0 auto; display: flex; gap: 10px; align-items: center; }
+  #status { font-size: 14px; color: var(--muted); white-space: pre-wrap; }
+  #status.ok { color: var(--ok); } #status.bad { color: var(--bad); } #status.dirty { color: var(--accent); font-weight: 600; }
+
+  @media (max-width: 760px) { .steps, .knobs, .facts, .grid2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="head">
+    <div><h1>Reply Highlighter</h1>
+    <p class="tag">Make the important lines in Claude's replies stand out.</p></div>
+    <div class="master" id="master" role="switch" tabindex="0"><span id="masterLbl">Off</span><span class="knobsw"></span></div>
+  </div>
+  <p class="offnote">Highlighting is <b>off</b>, so Claude looks completely normal. Flip the switch to turn it on. You can still change settings while it's off.</p>
+
+  <nav class="tabs">
+    <button class="tab on" data-tab="how">How it works</button>
+    <button class="tab" data-tab="look">Colors</button>
+    <button class="tab" data-tab="when">When Claude marks</button>
+    <button class="tab" data-tab="try">Try it</button>
+    <button class="tab" data-tab="files">Behind the scenes</button>
+  </nav>
+
+  <!-- HOW -->
+  <section class="pane on" id="how">
+    <div class="steps">
+      <div class="step">
+        <h3><span class="num">1</span> Claude writes plain text</h3>
+        <div class="term" id="howRaw"></div>
+        <p>Claude starts important lines with a marker word. It's just text.</p>
+      </div>
+      <div class="step">
+        <h3><span class="num">2</span> The add-on spots markers</h3>
+        <div class="term" id="howSpot"></div>
+        <p>Lines starting with a marker get picked. No marker, no color.</p>
+      </div>
+      <div class="step">
+        <h3><span class="num">3</span> You see colors</h3>
+        <div class="term" id="howDone"></div>
+        <p>Each marker gets the look you chose. Shows once the reply finishes.</p>
+      </div>
+    </div>
+    <h2>What you can change</h2>
+    <div class="knobs">
+      <div class="knob" data-go="look"><b>🎨 Colors</b><span>How each marker looks.</span></div>
+      <div class="knob" data-go="when"><b>🧠 When Claude marks</b><span>Which lines Claude should mark, and how often.</span></div>
+      <div class="knob" data-go="look"><b>➕ Markers</b><span>Add your own, like ❓ QUESTION, or turn some off.</span></div>
+    </div>
+    <details class="tech">
+      <summary>🔧 Technical details</summary>
+      <dl>
+        <dt>Claude Code features used</dt>
+        <dd>One <b>Claude Code plugin</b> (<code>highlight-markers</code>) with three hooks:<br>
+            · <code>prompt.compose</code> adds the marker rules to Claude's instructions (step 1).<br>
+            · <code>ui.render</code> on <code>AssistantMessage</code> redraws each finished reply block with Claude Code's own <code>Text</code> and <code>Markdown</code> elements (steps 2–3).<br>
+            · <code>command.run</code> adds <code>/highlight</code>, which opens this page or switches on/off.</dd>
+        <dt>How it's switched on</dt>
+        <dd>The plugin is installed for all sessions, but does nothing while the switch is off. On/off and all settings live in one file: <code id="cfgPath">~/.claude/highlight-markers.json</code>. Every open session picks up changes within a few seconds.</dd>
+        <dt>Which terminal</dt>
+        <dd>Claude Code draws the colors itself with standard color codes, so it isn't tied to iTerm. iTerm2 is the only one tested so far.<br>
+            <span class="ok">Expected to work:</span> iTerm2, Ghostty, WezTerm, Kitty, the VS Code terminal, and Windows Terminal (PowerShell, cmd or WSL inside it).<br>
+            <span class="meh">Approximate colors:</span> older apps with limited colors, like the classic Windows console, show the nearest match.</dd>
+        <dt>When colors appear</dt>
+        <dd>Once a reply block finishes. While it's still streaming, Claude Code draws it normally.</dd>
+        <dt>This page</dt>
+        <dd>A small Node server on <code>127.0.0.1:4790</code>, started by <code>/highlight</code> and only reachable from this computer. It stops by itself a couple of minutes after you close this tab, or when that Claude session ends.</dd>
+        <dt>Other computers</dt>
+        <dd>The plugin lives in the <code>~/claude-setup</code> folder, which can be a private GitHub repo. A new computer installs it with one command (see Try it).</dd>
+      </dl>
+    </details>
+  </section>
+
+  <!-- LOOK -->
+  <section class="pane" id="look">
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <!-- WHEN -->
+  <section class="pane" id="when">
+    <div class="grid2">
+      <div>
+        <h2 style="margin-top:0">How often</h2>
+        <div class="pill" id="freq">
+          <button data-v="sparingly">Rarely</button><button data-v="normal">Normal</button><button data-v="often">A lot</button>
+        </div>
+        <p class="hint" id="freqHint" style="margin-top:8px"></p>
+      </div>
+      <div>
+        <h2 style="margin-top:0">Order</h2>
+        <div class="pill" id="order">
+          <button data-v="last">Actions at the end</button><button data-v="any">Anywhere</button>
+        </div>
+      </div>
+    </div>
+    <h2>Each marker</h2>
+    <p class="hint">Claude reads these sentences to decide which lines to mark.</p>
+    <div id="rules"></div>
+    <h2>Anything else? <span class="hint">(optional)</span></h2>
+    <textarea id="extra" rows="2" placeholder="e.g. Always end with a KEY line."></textarea>
+  </section>
+
+  <!-- TRY -->
+  <section class="pane" id="try">
+    <h2 style="margin-top:0">In any Claude session</h2>
+    <div class="facts">
+      <div class="fact"><b><code>/highlight</code></b>Opens this page.</div>
+      <div class="fact"><b><code>/highlight on</code></b>Turns it on, no page needed.</div>
+      <div class="fact"><b><code>/highlight off</code></b>Back to normal Claude.</div>
+    </div>
+    <p class="hint" style="margin-top:12px">After you save, changes apply from your next message, in every open session.</p>
+    <h2>Test prompt</h2>
+    <div class="cmd"><code id="demo">Demo the highlighted reply lines: give me a short made-up status update on a deploy that includes one key takeaway, one risk, one finished item, one FYI, and one thing I need to do.</code><button class="btn" id="copyDemo">Copy</button></div>
+    <h2>On another computer</h2>
+    <p class="hint">Once <code>claude-setup</code> is on GitHub, run this in Claude Code there:</p>
+    <div class="cmd"><code id="install">/plugin install highlight-markers --marketplace YOUR-GITHUB-NAME/claude-setup</code><button class="btn" id="copyInstall">Copy</button></div>
+  </section>
+
+  <!-- FILES -->
+  <section class="pane" id="files">
+    <p class="hint">Save writes just this one settings file. The plugin reads it every few seconds. You never need to edit it by hand.</p>
+    <b>Settings file</b> <span class="hint" id="cfgPath2"></span><pre id="fCfg"></pre>
+  </section>
+</main>
+
+<div class="bar"><div class="bar-in">
+  <button class="btn primary" id="save" disabled>Save</button>
+  <button class="btn" id="revert" disabled>Undo</button>
+  <span id="status">Loading…</span>
+</div></div>
+
+<script>
+let cfg, saved
+const $ = id => document.getElementById(id)
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const FREQ = { sparingly: 'Only what really matters. Most replies stay plain.', normal: 'Whenever a line clearly fits a marker.', often: 'Every line that fits gets marked.' }
+
+/* ---------- tabs ---------- */
+function go(tab) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.tab === tab))
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === tab))
+}
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => go(t.dataset.tab))
+document.querySelectorAll('[data-go]').forEach(k => k.onclick = () => go(k.dataset.go))
+
+/* ---------- sample rendering ---------- */
+const css = c => [c.color && `color:${c.color}`, c.background && `background:${c.background}`, c.bold && 'font-weight:700', c.dim && 'opacity:.6'].filter(Boolean).join(';')
+function painted(c) {
+  return c.scope === 'label'
+    ? `<span style="${css(c)}">${esc(c.marker)}</span> ${esc(c.example)}`
+    : `<span style="${css(c)}">${esc(c.marker)} ${esc(c.example)}</span>`
+}
+function sampleCats() {
+  const on = cfg.categories.filter(c => c.enabled)
+  return cfg.rules.actionsLast ? [...on.filter(c => c.id !== 'action'), ...on.filter(c => c.id === 'action')] : on
+}
+function renderHow() {
+  const intro = `<div class="l">● The deploy finished.</div><div class="gap"></div>`
+  const cats = sampleCats()
+  $('howRaw').innerHTML = intro + cats.map(c => `<div class="l">${esc(c.marker)} ${esc(c.example)}</div>`).join('')
+  $('howSpot').innerHTML = intro.replace('●', '<span class="dimtxt">●</span>').replace('The deploy finished.', '<span class="dimtxt">The deploy finished.</span>') +
+    cats.map(c => `<div class="l"><span class="badge">${esc(c.marker)}</span> ${esc(c.example)}</div>`).join('')
+  $('howDone').innerHTML = intro + cats.map(c => `<div class="l">${painted(c)}</div>`).join('')
+}
+
+/* ---------- colors tab ---------- */
+function swatch(i, key, val, allowNone) {
+  return `<label class="swatch ${val ? '' : 'none'}" style="${val ? `background:${val}` : ''}" title="${key === 'color' ? 'Text color' : val ? 'Background' : 'No background, click to add one'}">
+      <input type="color" data-i="${i}" data-k="${key}" value="${val || '#ffd75f'}"></label>` +
+    (allowNone && val ? `<button class="x" data-i="${i}" data-clear="${key}" title="No background">none</button>` : '')
+}
+function pill(i, key, opts, cur) {
+  return `<span class="pill">${opts.map(([v, l]) => `<button data-i="${i}" data-k="${key}" data-v="${v}" class="${String(cur) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</span>`
+}
+function renderCards() {
+  $('cards').innerHTML = cfg.categories.map((c, i) => `
+    <div class="card ${c.enabled ? '' : 'off'}">
+      <div class="card-head">
+        <input type="text" data-i="${i}" data-k="marker" value="${esc(c.marker)}" title="Marker text (click to rename)">
+        <label class="switch"><input type="checkbox" data-i="${i}" data-k="enabled" ${c.enabled ? 'checked' : ''}> On</label>
+        <button class="x" data-i="${i}" data-del title="Remove">✕</button>
+      </div>
+      <div class="term"><div class="l">${painted(c)}</div></div>
+      <div class="body">
+        <div class="line"><span class="lbl">Text</span>${swatch(i, 'color', c.color)} <span class="lbl" style="width:auto;margin-left:8px">Background</span>${swatch(i, 'background', c.background, true)}</div>
+        <div class="line"><span class="lbl">Weight</span>${pill(i, 'bold', [[false, 'Normal'], [true, 'Bold']], c.bold)}</div>
+        <div class="line"><span class="lbl">Fade</span>${pill(i, 'dim', [[false, 'Bright'], [true, 'Faded']], c.dim)}</div>
+        <div class="line"><span class="lbl">Paint</span>${pill(i, 'scope', [['line', 'Whole line'], ['label', 'Just marker']], c.scope)}</div>
+      </div>
+    </div>`).join('') + `<button class="add" id="add">+ Add a marker</button>`
+  $('add').onclick = () => {
+    cfg.categories.push({ id: 'custom' + Date.now().toString(36), marker: '❓ QUESTION:', when: 'Claude needs an answer from the user before it can continue.', example: 'Which branch should I deploy?', color: '#d7afff', background: '', bold: true, dim: false, scope: 'line', enabled: true })
+    changed()
+  }
+}
+$('cards').addEventListener('input', ev => {
+  const el = ev.target, i = el.dataset.i; if (i === undefined) return
+  const c = cfg.categories[+i], k = el.dataset.k
+  if (el.type === 'checkbox') c[k] = el.checked; else c[k] = el.value
+  // keep the color picker / text box alive while it's being used; redraw fully on 'change'
+  changed(k === 'marker' || el.type === 'color' ? 'keepFocus' : undefined)
+})
+$('cards').addEventListener('change', ev => { if (ev.target.type === 'color') changed() })
+$('cards').addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b || b.id === 'add') return
+  const i = +b.dataset.i, c = cfg.categories[i]
+  if (b.dataset.del !== undefined) { if (confirm(`Remove ${c.marker}?`)) { cfg.categories.splice(i, 1); changed() } return }
+  if (b.dataset.clear) { c[b.dataset.clear] = ''; return changed() }
+  if (b.dataset.k) { const v = b.dataset.v; c[b.dataset.k] = v === 'true' ? true : v === 'false' ? false : v; changed() }
+})
+
+/* ---------- when tab ---------- */
+function renderWhen() {
+  document.querySelectorAll('#freq button').forEach(b => b.classList.toggle('on', b.dataset.v === cfg.rules.frequency))
+  document.querySelectorAll('#order button').forEach(b => b.classList.toggle('on', (b.dataset.v === 'last') === cfg.rules.actionsLast))
+  $('freqHint').textContent = FREQ[cfg.rules.frequency]
+  $('rules').innerHTML = cfg.categories.filter(c => c.enabled).map(c => {
+    const i = cfg.categories.indexOf(c)
+    return `<div class="rule"><span class="mk">${painted({ ...c, example: '' })}</span>
+      <label class="hint" style="display:block;margin:0 0 4px">Use it when…</label><textarea rows="2" data-i="${i}" data-k="when">${esc(c.when)}</textarea>
+      <label class="hint" style="display:block;margin:8px 0 4px">Example line (only for the previews on this page)</label><input class="ex" data-i="${i}" data-k="example" value="${esc(c.example)}" placeholder="Example line for the preview"></div>`
+  }).join('') || '<p class="hint">All markers are off.</p>'
+  if (document.activeElement !== $('extra')) $('extra').value = cfg.rules.extra
+}
+$('freq').onclick = ev => { const v = ev.target.dataset.v; if (v) { cfg.rules.frequency = v; changed() } }
+$('order').onclick = ev => { const v = ev.target.dataset.v; if (v) { cfg.rules.actionsLast = v === 'last'; changed() } }
+$('rules').addEventListener('input', ev => { const el = ev.target; cfg.categories[+el.dataset.i][el.dataset.k] = el.value; changed('keepFocus') })
+$('extra').addEventListener('input', () => { cfg.rules.extra = $('extra').value; changed('keepFocus') })
+
+/* ---------- state ---------- */
+function setStatus(text, kind) { const s = $('status'); s.textContent = text; s.className = kind || '' }
+function renderAll(keepFocus) {
+  renderHow()
+  if (!keepFocus) { renderCards(); renderWhen() }
+  else {
+    // typing: refresh only the small previews so the cursor stays put
+    document.querySelectorAll('#cards .card').forEach((card, i) => { card.querySelector('.term .l').innerHTML = painted(cfg.categories[i]) })
+  }
+}
+function changed(keepFocus) {
+  renderAll(keepFocus)
+  const isDirty = JSON.stringify(cfg) !== JSON.stringify(saved)
+  $('save').disabled = $('revert').disabled = !isDirty
+  setStatus(isDirty ? '● Unsaved changes' : 'All saved', isDirty ? 'dirty' : '')
+}
+$('revert').onclick = () => { cfg = structuredClone(saved); changed() }
+$('save').onclick = async () => {
+  $('save').disabled = true; setStatus('Saving…')
+  const r = await (await fetch('/api/config', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(cfg) })).json()
+  if (r.ok) { cfg = r.config; saved = structuredClone(cfg); changed(); setStatus('✓ Saved. Applies from your next message.', 'ok') }
+  else { $('save').disabled = false; setStatus('✗ Not saved: ' + r.error, 'bad') }
+  showFile()
+}
+
+/* ---------- master switch: saves right away ---------- */
+function paintMaster() {
+  $('master').classList.toggle('is-on', !!saved.enabled)
+  $('masterLbl').textContent = saved.enabled ? 'On' : 'Off'
+  document.body.classList.toggle('is-off', !saved.enabled)
+}
+async function flip() {
+  const want = !saved.enabled
+  const r = await (await fetch('/api/config', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...saved, enabled: want }) })).json()
+  if (!r.ok) return setStatus('✗ Could not switch: ' + r.error, 'bad')
+  saved = r.config; cfg.enabled = saved.enabled
+  paintMaster(); changed(); showFile()
+  setStatus(want ? '✓ Switched on. Applies from your next message.' : '✓ Switched off.', 'ok')
+}
+$('master').onclick = flip
+$('master').onkeydown = ev => { if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); flip() } }
+const copy = (btn, id) => btn.onclick = () => navigator.clipboard.writeText($(id).textContent).then(() => { btn.textContent = 'Copied ✓'; setTimeout(() => btn.textContent = 'Copy', 1200) })
+copy($('copyDemo'), 'demo'); copy($('copyInstall'), 'install')
+function showFile() { $('fCfg').textContent = JSON.stringify(saved, null, 2) }
+// tell the panel server this tab is still open (it stops by itself after the tab closes)
+setInterval(() => fetch('/api/ping', { method: 'POST' }).catch(() => setStatus('Panel stopped. Run /highlight in Claude to open it again.', 'bad')), 15000)
+
+;(async () => {
+  cfg = await (await fetch('/api/config')).json(); saved = structuredClone(cfg)
+  paintMaster(); changed(); setStatus('All saved'); showFile()
+  const info = await (await fetch('/api/info')).json()
+  $('cfgPath').textContent = $('cfgPath2').textContent = info.configPath
+})()
+</script>
+</body>
+</html>

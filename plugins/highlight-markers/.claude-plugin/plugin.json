@@ -1,0 +1,1 @@
+{ "name": "highlight-markers", "version": "0.2.0", "description": "Colors the important lines in Claude's replies (ACTION, RISK, KEY…). Run /highlight to open the control panel, /highlight on|off to switch it." }

@@ -1,0 +1,7 @@
+{
+  "name": "claude-setup",
+  "owner": { "name": "Personal Claude Code setup" },
+  "plugins": [
+    { "name": "highlight-markers", "source": "./plugins/highlight-markers", "description": "Colors the important lines in Claude's replies (ACTION, RISK, KEY…). /highlight to configure." }
+  ]
+}
