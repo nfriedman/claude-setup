@@ -67,6 +67,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && req.url === '/') return send(200, 'text/html; charset=utf-8', fs.readFileSync(path.join(HERE, 'index.html')))
     if (req.method === 'GET' && req.url === '/api/config') { lastPing = Date.now(); return send(200, 'application/json', JSON.stringify(readConfig())) }
     if (req.method === 'POST' && req.url === '/api/ping') { lastPing = Date.now(); return send(200, 'application/json', '{}') }
+    if (req.method === 'GET' && req.url === '/api/defaults') return send(200, 'application/json', fs.readFileSync(DEFAULTS))
     if (req.method === 'GET' && req.url === '/api/info') return send(200, 'application/json', JSON.stringify({ configPath: CONFIG }))
     if (req.method === 'POST' && req.url === '/api/config') {
       // only accept saves from this page itself

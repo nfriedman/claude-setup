@@ -11,8 +11,10 @@
     --term: #17171b; --term-ink: #e8e8ea; --term-muted: #8a8a92;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #131315; --panel: #1d1d21; --ink: #ececee; --muted: #9a9aa2; --line: #2d2d33; --accent-soft: #3a2620; --term: #0b0b0d; }
+    :root:not([data-theme="light"]) { --bg: #131315; --panel: #1d1d21; --ink: #ececee; --muted: #9a9aa2; --line: #2d2d33; --accent-soft: #3a2620; --term: #0b0b0d; }
   }
+  :root[data-theme="dark"] { --bg: #131315; --panel: #1d1d21; --ink: #ececee; --muted: #9a9aa2; --line: #2d2d33; --accent-soft: #3a2620; --term: #0b0b0d; }
+  .theme { margin-left: auto; }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
   main { max-width: 1040px; margin: 0 auto; padding: 28px 16px 110px; }
@@ -114,6 +116,7 @@
   <div class="head">
     <div><h1>Reply Highlighter</h1>
     <p class="tag">Make the important lines in Claude's replies stand out.</p></div>
+    <span class="pill theme" id="theme" title="Page colors"><button data-v="auto">Auto</button><button data-v="light">☀︎ Light</button><button data-v="dark">☾ Dark</button></span>
     <div class="master" id="master" role="switch" tabindex="0"><span id="masterLbl">Off</span><span class="knobsw"></span></div>
   </div>
   <p class="offnote">Highlighting is <b>off</b>, so Claude looks completely normal. Flip the switch to turn it on. You can still change settings while it's off.</p>
@@ -212,7 +215,7 @@
       <div class="fact"><b><code>/highlight on</code></b>Turns it on, no page needed.</div>
       <div class="fact"><b><code>/highlight off</code></b>Back to normal Claude.</div>
     </div>
-    <p class="hint" style="margin-top:12px">After you save, changes apply from your next message, in every open session.</p>
+    <p class="hint" style="margin-top:12px">Changes save by themselves and apply from your next message, in every open session. Replies already on screen keep their old look.</p>
     <h2>Test prompt</h2>
     <div class="cmd"><code id="demo">Demo the highlighted reply lines: give me a short made-up status update on a deploy that includes one key takeaway, one risk, one finished item, one FYI, and one thing I need to do.</code><button class="btn" id="copyDemo">Copy</button></div>
     <h2>On another computer</h2>
@@ -228,9 +231,9 @@
 </main>
 
 <div class="bar"><div class="bar-in">
-  <button class="btn primary" id="save" disabled>Save</button>
-  <button class="btn" id="revert" disabled>Undo</button>
   <span id="status">Loading…</span>
+  <span style="flex:1"></span>
+  <button class="btn" id="reset">Reset to defaults</button>
 </div></div>
 
 <script>
@@ -341,20 +344,38 @@ function renderAll(keepFocus) {
     document.querySelectorAll('#cards .card').forEach((card, i) => { card.querySelector('.term .l').innerHTML = painted(cfg.categories[i]) })
   }
 }
+// Every change saves by itself, half a second after you stop clicking or typing.
+let saveTimer
 function changed(keepFocus) {
   renderAll(keepFocus)
-  const isDirty = JSON.stringify(cfg) !== JSON.stringify(saved)
-  $('save').disabled = $('revert').disabled = !isDirty
-  setStatus(isDirty ? '● Unsaved changes' : 'All saved', isDirty ? 'dirty' : '')
+  if (JSON.stringify(cfg) === JSON.stringify(saved)) return
+  setStatus('Saving…', 'dirty')
+  clearTimeout(saveTimer)
+  saveTimer = setTimeout(saveNow, 500)
 }
-$('revert').onclick = () => { cfg = structuredClone(saved); changed() }
-$('save').onclick = async () => {
-  $('save').disabled = true; setStatus('Saving…')
+async function saveNow() {
   const r = await (await fetch('/api/config', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(cfg) })).json()
-  if (r.ok) { cfg = r.config; saved = structuredClone(cfg); changed(); setStatus('✓ Saved. Applies from your next message.', 'ok') }
-  else { $('save').disabled = false; setStatus('✗ Not saved: ' + r.error, 'bad') }
+  if (r.ok) { saved = r.config; setStatus('✓ Saved. Claude uses it from your next message.', 'ok') }
+  else setStatus('✗ Not saved: ' + r.error, 'bad')
   showFile()
 }
+$('reset').onclick = async () => {
+  if (!confirm('Reset all markers, colors and rules to the defaults? (On/off stays as it is.)')) return
+  const d = await (await fetch('/api/defaults')).json()
+  cfg = { ...d, enabled: saved.enabled }
+  changed()
+}
+
+/* ---------- page theme (this page only, remembered in this browser) ---------- */
+function setTheme(v) {
+  if (v === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v
+  document.querySelectorAll('#theme button').forEach(b => b.classList.toggle('on', b.dataset.v === v))
+  try { localStorage.setItem('hl-theme', v) } catch {}
+}
+$('theme').onclick = ev => { const v = ev.target.closest('button')?.dataset.v; if (v) setTheme(v) }
+let savedTheme = 'auto'
+try { savedTheme = localStorage.getItem('hl-theme') || 'auto' } catch {}
+setTheme(savedTheme)
 
 /* ---------- master switch: saves right away ---------- */
 function paintMaster() {
@@ -367,7 +388,7 @@ async function flip() {
   const r = await (await fetch('/api/config', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...saved, enabled: want }) })).json()
   if (!r.ok) return setStatus('✗ Could not switch: ' + r.error, 'bad')
   saved = r.config; cfg.enabled = saved.enabled
-  paintMaster(); changed(); showFile()
+  paintMaster(); renderAll(); showFile()
   setStatus(want ? '✓ Switched on. Applies from your next message.' : '✓ Switched off.', 'ok')
 }
 $('master').onclick = flip
@@ -380,7 +401,7 @@ setInterval(() => fetch('/api/ping', { method: 'POST' }).catch(() => setStatus('
 
 ;(async () => {
   cfg = await (await fetch('/api/config')).json(); saved = structuredClone(cfg)
-  paintMaster(); changed(); setStatus('All saved'); showFile()
+  paintMaster(); renderAll(); setStatus('Changes save by themselves.'); showFile()
   const info = await (await fetch('/api/info')).json()
   $('cfgPath').textContent = $('cfgPath2').textContent = info.configPath
 })()

@@ -101,7 +101,7 @@ export const register: Register = on => {
       }
     }
     await load()
-    $.clock.every(3000, load) // picks up panel changes within a few seconds
+    $.clock.every(1500, load) // picks up panel changes within a second or two
     await $.command.register({
       name: 'highlight',
       description: 'Colored reply lines: open the control panel, or "on" / "off"',
