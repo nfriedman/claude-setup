@@ -173,8 +173,10 @@ export const register: Register = on => {
       await $.fs.write(cfgPath, JSON.stringify(updated, null, 2) + '\n')
       useConfig(updated)
       await syncOutputStyle($, updated)
-      const style = await $.settings.read({ key: 'outputStyle' })
-      const setup = style === STYLE_NAME ? '' : '\nOne-time setup still needed: run /config, choose Output style, then "Highlighted".'
+      // must be in the personal (user) settings to work in every project; /config inside a project saves it for that project only
+      const userSettings = await $.settings.read({ source: 'user' })
+      const setup = userSettings.outputStyle === STYLE_NAME ? ''
+        : '\nOne-time setup for all projects: ask Claude "Set outputStyle to \\"Highlighted\\" in my user settings file ~/.claude/settings.json", then start a new session.'
       return { text: (arg === 'on'
         ? 'Highlighting is on. Colors apply right away; Claude starts using the markers in new sessions.'
         : 'Highlighting is off. Colors stop right away; new sessions start without the markers.') + setup }
