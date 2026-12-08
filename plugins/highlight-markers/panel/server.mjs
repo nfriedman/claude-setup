@@ -68,7 +68,11 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && req.url === '/api/config') { lastPing = Date.now(); return send(200, 'application/json', JSON.stringify(readConfig())) }
     if (req.method === 'POST' && req.url === '/api/ping') { lastPing = Date.now(); return send(200, 'application/json', '{}') }
     if (req.method === 'GET' && req.url === '/api/defaults') return send(200, 'application/json', fs.readFileSync(DEFAULTS))
-    if (req.method === 'GET' && req.url === '/api/info') return send(200, 'application/json', JSON.stringify({ configPath: CONFIG }))
+    if (req.method === 'GET' && req.url === '/api/info') {
+      let styleSet = false
+      try { styleSet = JSON.parse(fs.readFileSync(path.join(os.homedir(), '.claude', 'settings.json'), 'utf8')).outputStyle === 'Highlighted' } catch {}
+      return send(200, 'application/json', JSON.stringify({ configPath: CONFIG, styleSet }))
+    }
     if (req.method === 'POST' && req.url === '/api/config') {
       // only accept saves from this page itself
       if (req.headers.origin && req.headers.origin !== `http://127.0.0.1:${PORT}`) return send(403, 'text/plain', 'forbidden')

@@ -9,6 +9,7 @@ Colors the important lines in Claude's replies: `▶ ACTION:`, `⚠ RISK:`, `★
 - `/highlight` opens the control panel (a local page; needs Node.js)
 - `/highlight on` / `/highlight off` switches it
 - Settings: `~/.claude/highlight-markers.json` (written by the panel). Off until you switch it on.
+- One-time setup per computer: `/config` → Output style → **Highlighted** (plugins may not change settings themselves)
 
 ## Install on a new computer
 

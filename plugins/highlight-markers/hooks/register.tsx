@@ -1,9 +1,9 @@
 import type { EngineInterface, Register } from 'claude-code'
 
 // highlight-markers
-//  - Keeps a Claude Code output style (~/.claude/output-styles/highlighted.md) with the marker rules, and
-//    switches it on/off in ~/.claude/settings.json ("outputStyle"). Output styles are a built-in setting, so
-//    no other plugin can skip them (an organization's security plugin may skip prompt hooks). New sessions pick it up.
+//  - Keeps the Claude Code output style "Highlighted" (~/.claude/output-styles/highlighted.md): the marker
+//    rules while on, plain "answer normally" while off. The person picks that style once in /config (plugins
+//    may not change settings). Output styles are read when a session starts; no plugin can skip them.
 //  - Redraws finished reply blocks so those lines are colored
 //  - /highlight          opens the control panel (a local web page)
 //  - /highlight on|off   switches it without opening anything
@@ -100,21 +100,14 @@ async function syncOutputStyle($: EngineInterface, c: Config) {
     '',
     '<!-- Written by the highlight-markers plugin from ~/.claude/highlight-markers.json. Change it with /highlight. -->',
     '',
-    'Answer exactly as you normally would. The only addition is the line markers below.',
-    '',
-    rulesText(c),
+    isOn
+      ? 'Answer exactly as you normally would. The only addition is the line markers below.\n\n' + rulesText(c)
+      : 'Answer exactly as you normally would. (Highlighted reply lines are switched off: use no line markers.)',
     '',
   ].join('\n')
   const oldStyle = (await $.fs.exists(stylePath)) ? await $.fs.read(stylePath) : ''
   if (oldStyle !== style) await $.fs.write(stylePath, style)
 
-  const settingsPath = `${home}/.claude/settings.json`
-  const settings = (await $.fs.exists(settingsPath)) ? JSON.parse(await $.fs.read(settingsPath)) : {}
-  const current = settings.outputStyle
-  if (isOn && current !== STYLE_NAME) settings.outputStyle = STYLE_NAME
-  else if (!isOn && current === STYLE_NAME) delete settings.outputStyle
-  else return
-  await $.fs.write(settingsPath, JSON.stringify(settings, null, 2) + '\n')
 }
 
 export const register: Register = on => {
@@ -180,9 +173,11 @@ export const register: Register = on => {
       await $.fs.write(cfgPath, JSON.stringify(updated, null, 2) + '\n')
       useConfig(updated)
       await syncOutputStyle($, updated)
-      return { text: arg === 'on'
+      const style = await $.settings.read({ key: 'outputStyle' })
+      const setup = style === STYLE_NAME ? '' : '\nOne-time setup still needed: run /config, choose Output style, then "Highlighted".'
+      return { text: (arg === 'on'
         ? 'Highlighting is on. Colors apply right away; Claude starts using the markers in new sessions.'
-        : 'Highlighting is off. Colors stop right away; new sessions start without the markers.' }
+        : 'Highlighting is off. Colors stop right away; new sessions start without the markers.') + setup }
     }
 
     // Open the control panel: a small local web page. It stops by itself a couple of

@@ -101,6 +101,8 @@
   .knobsw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: left .15s; }
   .master.is-on .knobsw { background: var(--ok); }
   .master.is-on .knobsw::after { left: 23px; }
+  .setupnote { display: none; border: 1px solid var(--accent); border-radius: 10px; padding: 10px 14px; margin: -6px 0 18px; font-size: 14px; }
+  .setupnote.show { display: block; }
   .offnote { display: none; background: var(--accent-soft); border-radius: 10px; padding: 10px 14px; margin: -6px 0 18px; font-size: 14px; }
   body.is-off .offnote { display: block; }
   .bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--panel); border-top: 1px solid var(--line); padding: 12px 16px; }
@@ -119,6 +121,7 @@
     <span class="pill theme" id="theme" title="Page colors"><button data-v="auto">Auto</button><button data-v="light">☀︎ Light</button><button data-v="dark">☾ Dark</button></span>
     <div class="master" id="master" role="switch" tabindex="0"><span id="masterLbl">Off</span><span class="knobsw"></span></div>
   </div>
+  <p class="setupnote" id="setupnote">🔧 <b>One-time setup:</b> in Claude, run <code>/config</code> → <b>Output style</b> → <b>Highlighted</b>. That lets Claude read your marker rules. Colors work without it.</p>
   <p class="offnote">Highlighting is <b>off</b>, so Claude looks completely normal. Flip the switch to turn it on. You can still change settings while it's off.</p>
 
   <nav class="tabs">
@@ -159,7 +162,7 @@
       <dl>
         <dt>Claude Code features used</dt>
         <dd>One <b>Claude Code plugin</b> (<code>highlight-markers</code>) that does three things:<br>
-            · It keeps a built-in Claude Code <b>output style</b> (<code>~/.claude/output-styles/highlighted.md</code>) with the marker rules, and switches it on/off via <code>outputStyle</code> in <code>~/.claude/settings.json</code> (step 1). About 280 tokens in Claude's instructions, cached, read when a session starts. Output styles are a setting, so other plugins can't skip them (your organization's security plugin skips plugin prompt hooks).<br>
+            · It keeps a built-in Claude Code <b>output style</b> (<code>~/.claude/output-styles/highlighted.md</code>) with the marker rules, (step 1). While off, the file just says "answer normally". You pick that style once in <code>/config</code>, because plugins may not change settings. About 280 tokens in Claude's instructions, cached, read when a session starts. Your organization's security plugin skips plugin prompt hooks, but output styles are a built-in setting it doesn't skip.<br>
             · <code>ui.render</code> on <code>AssistantMessage</code> redraws each finished reply block with Claude Code's own <code>Text</code> and <code>Markdown</code> elements (steps 2–3).<br>
             · <code>command.run</code> adds <code>/highlight</code>, which opens this page or switches on/off.</dd>
         <dt>How it's switched on</dt>
@@ -210,6 +213,7 @@
   <!-- TRY -->
   <section class="pane" id="try">
     <h2 style="margin-top:0">In any Claude session</h2>
+    <p class="hint">First time only: <code>/config</code> → Output style → <b>Highlighted</b>.</p>
     <div class="facts">
       <div class="fact"><b><code>/highlight</code></b>Opens this page.</div>
       <div class="fact"><b><code>/highlight on</code></b>Turns it on, no page needed.</div>
@@ -404,6 +408,7 @@ setInterval(() => fetch('/api/ping', { method: 'POST' }).catch(() => setStatus('
   paintMaster(); renderAll(); setStatus('Changes save by themselves.'); showFile()
   const info = await (await fetch('/api/info')).json()
   $('cfgPath').textContent = $('cfgPath2').textContent = info.configPath
+  $('setupnote').classList.toggle('show', !info.styleSet)
 })()
 </script>
 </body>
