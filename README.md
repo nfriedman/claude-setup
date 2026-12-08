@@ -12,16 +12,15 @@ Colors the important lines in Claude's replies: `▶ ACTION:`, `⚠ RISK:`, `★
 
 ## Install on a new computer
 
-1. **Private repo only:** sign in to GitHub on that computer first: `gh auth login`, then `gh auth setup-git`.
-2. In Claude Code, install the plugin:
+1. In Claude Code, install the plugin:
    ```
    /plugin install highlight-markers --marketplace nfriedman/claude-setup
    ```
-3. Ask Claude, once per computer:
+2. Ask Claude, once per computer:
    *"Set outputStyle to Highlighted in my user settings file ~/.claude/settings.json"*
    (Plugins may not change settings themselves, and `/config` inside a project saves it for that project only.)
-4. Run `/highlight on` (or `/highlight` to open the panel and flip the switch).
-5. Start a new session: `/exit`, then `claude` (or `claude --continue` to keep the conversation).
+3. Run `/highlight on` (or `/highlight` to open the panel and flip the switch).
+4. Start a new session: `/exit`, then `claude` (or `claude --continue` to keep the conversation).
 
 ## Sessions that were already running
 
