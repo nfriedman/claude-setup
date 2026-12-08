@@ -16,7 +16,7 @@ Colors the important lines in Claude's replies: `▶ ACTION:`, `⚠ RISK:`, `★
 In Claude Code:
 
 ```
-/plugin install highlight-markers --marketplace <github-user>/claude-setup
+/plugin install highlight-markers --marketplace nfriedman/claude-setup
 ```
 
 Private repo: the computer needs a git login for github.com first (`gh auth login` then `gh auth setup-git`).
