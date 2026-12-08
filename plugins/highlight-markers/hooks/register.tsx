@@ -25,6 +25,11 @@ let cfgPath = ''
 let cfgStamp = -1
 let marker: RegExp | null = null
 let panelRunning = false
+// what Claude was last told, so the rules are only re-sent when needed
+let toldStamp = -2
+let toldWasOn = false
+let promptsSinceTold = 0
+const REFRESH_EVERY = 25
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -110,11 +115,23 @@ export const register: Register = on => {
     return next(e)
   })
 
-  // Rules for Claude, only while switched on. Applies from the next message.
-  on('prompt.compose', async ($, e, next) => {
-    const composed = await next(e)
-    if (!cfg?.enabled || !cfg.categories.some(c => c.enabled)) return composed
-    return { sections: [...composed.sections, { id: 'highlight-markers:rules', text: rulesText(cfg), scope: 'session' as const }] }
+  // Rules for Claude, attached to your message as a short note. To keep token use low it is
+  // only sent on the first message, after a settings change, and every 25 messages as a refresher.
+  // (prompt.compose would be cleaner, but an organization's security plugin may take that step over.)
+  on('classic.UserPromptSubmit', async ($, e, next) => {
+    const result = await next(e)
+    if (!cfg) return result
+    const isOn = cfg.enabled && cfg.categories.some(c => c.enabled)
+    promptsSinceTold++
+    const changedSinceTold = cfgStamp !== toldStamp
+    let note: string | undefined
+    if (isOn && (changedSinceTold || !toldWasOn || promptsSinceTold >= REFRESH_EVERY)) note = rulesText(cfg)
+    else if (!isOn && toldWasOn) note = 'Highlighted reply lines are now switched off: stop starting lines with markers like ▶ ACTION: or ★ KEY:.'
+    if (!note) return result
+    toldStamp = cfgStamp
+    toldWasOn = isOn
+    promptsSinceTold = 0
+    return { ...result, additionalContext: [...(result.additionalContext ?? []), note] }
   })
 
   // Paint marker lines in finished reply blocks.
@@ -150,6 +167,7 @@ export const register: Register = on => {
       const updated = { ...base, enabled: arg === 'on' }
       await $.fs.write(cfgPath, JSON.stringify(updated, null, 2) + '\n')
       useConfig(updated)
+      cfgStamp = -3 // forces the next message to carry the new state; the timer re-reads the real stamp
       return { text: arg === 'on' ? 'Highlighting is on. It applies from your next message.' : 'Highlighting is off.' }
     }
 

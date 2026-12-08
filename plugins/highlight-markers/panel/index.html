@@ -159,7 +159,7 @@
       <dl>
         <dt>Claude Code features used</dt>
         <dd>One <b>Claude Code plugin</b> (<code>highlight-markers</code>) with three hooks:<br>
-            · <code>prompt.compose</code> adds the marker rules to Claude's instructions (step 1).<br>
+            · <code>classic.UserPromptSubmit</code> attaches the marker rules to your message as a short note (step 1). Only on the first message, after a settings change, and every 25 messages, about 280 tokens each time.<br>
             · <code>ui.render</code> on <code>AssistantMessage</code> redraws each finished reply block with Claude Code's own <code>Text</code> and <code>Markdown</code> elements (steps 2–3).<br>
             · <code>command.run</code> adds <code>/highlight</code>, which opens this page or switches on/off.</dd>
         <dt>How it's switched on</dt>
