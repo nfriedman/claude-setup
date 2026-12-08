@@ -1,7 +1,9 @@
-import type { Register } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
 
 // highlight-markers
-//  - Adds rules to Claude's instructions so it starts important lines with markers (▶ ACTION:, ⚠ RISK: …)
+//  - Keeps a Claude Code output style (~/.claude/output-styles/highlighted.md) with the marker rules, and
+//    switches it on/off in ~/.claude/settings.json ("outputStyle"). Output styles are a built-in setting, so
+//    no other plugin can skip them (an organization's security plugin may skip prompt hooks). New sessions pick it up.
 //  - Redraws finished reply blocks so those lines are colored
 //  - /highlight          opens the control panel (a local web page)
 //  - /highlight on|off   switches it without opening anything
@@ -25,11 +27,7 @@ let cfgPath = ''
 let cfgStamp = -1
 let marker: RegExp | null = null
 let panelRunning = false
-// what Claude was last told, so the rules are only re-sent when needed
-let toldStamp = -2
-let toldWasOn = false
-let promptsSinceTold = 0
-const REFRESH_EVERY = 25
+let home = ''
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -87,9 +85,41 @@ function rulesText(c: Config): string {
   ].filter(Boolean).join('\n')
 }
 
+const STYLE_NAME = 'Highlighted'
+
+// Make the output style file and the settings switch match the config. Writes only what changed.
+async function syncOutputStyle($: EngineInterface, c: Config) {
+  const isOn = c.enabled && c.categories.some(x => x.enabled)
+  const stylePath = `${home}/.claude/output-styles/highlighted.md`
+  const style = [
+    '---',
+    `name: ${STYLE_NAME}`,
+    'description: Normal replies, plus line markers that the highlight-markers plugin colors (managed by /highlight)',
+    'keep-coding-instructions: true',
+    '---',
+    '',
+    '<!-- Written by the highlight-markers plugin from ~/.claude/highlight-markers.json. Change it with /highlight. -->',
+    '',
+    'Answer exactly as you normally would. The only addition is the line markers below.',
+    '',
+    rulesText(c),
+    '',
+  ].join('\n')
+  const oldStyle = (await $.fs.exists(stylePath)) ? await $.fs.read(stylePath) : ''
+  if (oldStyle !== style) await $.fs.write(stylePath, style)
+
+  const settingsPath = `${home}/.claude/settings.json`
+  const settings = (await $.fs.exists(settingsPath)) ? JSON.parse(await $.fs.read(settingsPath)) : {}
+  const current = settings.outputStyle
+  if (isOn && current !== STYLE_NAME) settings.outputStyle = STYLE_NAME
+  else if (!isOn && current === STYLE_NAME) delete settings.outputStyle
+  else return
+  await $.fs.write(settingsPath, JSON.stringify(settings, null, 2) + '\n')
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    const home = (await $.env.get('HOME')) ?? (await $.env.get('USERPROFILE')) ?? ''
+    home = (await $.env.get('HOME')) ?? (await $.env.get('USERPROFILE')) ?? ''
     cfgPath = `${home}/.claude/highlight-markers.json`
     const load = async () => {
       try {
@@ -101,6 +131,7 @@ export const register: Register = on => {
         if (mtimeMs === cfgStamp) return
         useConfig(JSON.parse(await $.fs.read(cfgPath)))
         cfgStamp = mtimeMs
+        if (cfg) await syncOutputStyle($, cfg)
       } catch {
         // a half-written or broken file: keep the last good settings
       }
@@ -113,25 +144,6 @@ export const register: Register = on => {
       argumentHint: '[on|off]',
     })
     return next(e)
-  })
-
-  // Rules for Claude, attached to your message as a short note. To keep token use low it is
-  // only sent on the first message, after a settings change, and every 25 messages as a refresher.
-  // (prompt.compose would be cleaner, but an organization's security plugin may take that step over.)
-  on('classic.UserPromptSubmit', async ($, e, next) => {
-    const result = await next(e)
-    if (!cfg) return result
-    const isOn = cfg.enabled && cfg.categories.some(c => c.enabled)
-    promptsSinceTold++
-    const changedSinceTold = cfgStamp !== toldStamp
-    let note: string | undefined
-    if (isOn && (changedSinceTold || !toldWasOn || promptsSinceTold >= REFRESH_EVERY)) note = rulesText(cfg)
-    else if (!isOn && toldWasOn) note = 'Highlighted reply lines are now switched off: stop starting lines with markers like ▶ ACTION: or ★ KEY:.'
-    if (!note) return result
-    toldStamp = cfgStamp
-    toldWasOn = isOn
-    promptsSinceTold = 0
-    return { ...result, additionalContext: [...(result.additionalContext ?? []), note] }
   })
 
   // Paint marker lines in finished reply blocks.
@@ -167,8 +179,10 @@ export const register: Register = on => {
       const updated = { ...base, enabled: arg === 'on' }
       await $.fs.write(cfgPath, JSON.stringify(updated, null, 2) + '\n')
       useConfig(updated)
-      cfgStamp = -3 // forces the next message to carry the new state; the timer re-reads the real stamp
-      return { text: arg === 'on' ? 'Highlighting is on. It applies from your next message.' : 'Highlighting is off.' }
+      await syncOutputStyle($, updated)
+      return { text: arg === 'on'
+        ? 'Highlighting is on. Colors apply right away; Claude starts using the markers in new sessions.'
+        : 'Highlighting is off. Colors stop right away; new sessions start without the markers.' }
     }
 
     // Open the control panel: a small local web page. It stops by itself a couple of

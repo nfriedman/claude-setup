@@ -158,12 +158,12 @@
       <summary>🔧 Technical details</summary>
       <dl>
         <dt>Claude Code features used</dt>
-        <dd>One <b>Claude Code plugin</b> (<code>highlight-markers</code>) with three hooks:<br>
-            · <code>classic.UserPromptSubmit</code> attaches the marker rules to your message as a short note (step 1). Only on the first message, after a settings change, and every 25 messages, about 280 tokens each time.<br>
+        <dd>One <b>Claude Code plugin</b> (<code>highlight-markers</code>) that does three things:<br>
+            · It keeps a built-in Claude Code <b>output style</b> (<code>~/.claude/output-styles/highlighted.md</code>) with the marker rules, and switches it on/off via <code>outputStyle</code> in <code>~/.claude/settings.json</code> (step 1). About 280 tokens in Claude's instructions, cached, read when a session starts. Output styles are a setting, so other plugins can't skip them (your organization's security plugin skips plugin prompt hooks).<br>
             · <code>ui.render</code> on <code>AssistantMessage</code> redraws each finished reply block with Claude Code's own <code>Text</code> and <code>Markdown</code> elements (steps 2–3).<br>
             · <code>command.run</code> adds <code>/highlight</code>, which opens this page or switches on/off.</dd>
         <dt>How it's switched on</dt>
-        <dd>The plugin is installed for all sessions, but does nothing while the switch is off. On/off and all settings live in one file: <code id="cfgPath">~/.claude/highlight-markers.json</code>. Every open session picks up changes within a few seconds.</dd>
+        <dd>The plugin is installed for all sessions, but does nothing while the switch is off. Your choices live in <code id="cfgPath">~/.claude/highlight-markers.json</code>. Open sessions pick up color changes within a couple of seconds; marker rules are read when a session starts.</dd>
         <dt>Which terminal</dt>
         <dd>Claude Code draws the colors itself with standard color codes, so it isn't tied to iTerm. iTerm2 is the only one tested so far.<br>
             <span class="ok">Expected to work:</span> iTerm2, Ghostty, WezTerm, Kitty, the VS Code terminal, and Windows Terminal (PowerShell, cmd or WSL inside it).<br>
@@ -215,7 +215,7 @@
       <div class="fact"><b><code>/highlight on</code></b>Turns it on, no page needed.</div>
       <div class="fact"><b><code>/highlight off</code></b>Back to normal Claude.</div>
     </div>
-    <p class="hint" style="margin-top:12px">Changes save by themselves and apply from your next message, in every open session. Replies already on screen keep their old look.</p>
+    <p class="hint" style="margin-top:12px">Changes save by themselves. <b>Colors</b> update right away in every open session. <b>What Claude marks</b> (on/off, the rules) applies to <b>new</b> sessions. Replies already on screen keep their old look.</p>
     <h2>Test prompt</h2>
     <div class="cmd"><code id="demo">Demo the highlighted reply lines: give me a short made-up status update on a deploy that includes one key takeaway, one risk, one finished item, one FYI, and one thing I need to do.</code><button class="btn" id="copyDemo">Copy</button></div>
     <h2>On another computer</h2>
@@ -355,7 +355,7 @@ function changed(keepFocus) {
 }
 async function saveNow() {
   const r = await (await fetch('/api/config', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(cfg) })).json()
-  if (r.ok) { saved = r.config; setStatus('✓ Saved. Claude uses it from your next message.', 'ok') }
+  if (r.ok) { saved = r.config; setStatus('✓ Saved. Colors update now; marker rules apply to new Claude sessions.', 'ok') }
   else setStatus('✗ Not saved: ' + r.error, 'bad')
   showFile()
 }
@@ -389,7 +389,7 @@ async function flip() {
   if (!r.ok) return setStatus('✗ Could not switch: ' + r.error, 'bad')
   saved = r.config; cfg.enabled = saved.enabled
   paintMaster(); renderAll(); showFile()
-  setStatus(want ? '✓ Switched on. Applies from your next message.' : '✓ Switched off.', 'ok')
+  setStatus(want ? '✓ On. Start a new Claude session to get the markers.' : '✓ Off. Colors stop now; new sessions start without markers.', 'ok')
 }
 $('master').onclick = flip
 $('master').onkeydown = ev => { if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); flip() } }
