@@ -2,8 +2,8 @@ import type { EngineInterface, Register } from 'claude-code'
 
 // highlight-markers
 //  - Keeps the Claude Code output style "Highlighted" (~/.claude/output-styles/highlighted.md): the marker
-//    rules while on, plain "answer normally" while off. The person picks that style once in /config (plugins
-//    may not change settings). Output styles are read when a session starts; no plugin can skip them.
+//    rules while on, plain "answer normally" while off. It never changes Claude settings: the person turns
+//    the "Highlighted" output style on once, themselves. Output styles are read when a session starts.
 //  - Redraws finished reply blocks so those lines are colored
 //  - /highlight          opens the control panel (a local web page)
 //  - /highlight on|off   switches it without opening anything

@@ -164,7 +164,7 @@
       <dl>
         <dt>Claude Code features used</dt>
         <dd>One <b>Claude Code plugin</b> (<code>highlight-markers</code>) that does three things:<br>
-            · It keeps a built-in Claude Code <b>output style</b> (<code>~/.claude/output-styles/highlighted.md</code>) with the marker rules, (step 1). While off, the file just says "answer normally". You switch that style on once in your personal <code>~/.claude/settings.json</code> (plugins may not change settings, and <code>/config</code> inside a project only saves it for that project). About 280 tokens in Claude's instructions, cached, read when a session starts. Your organization's security plugin skips plugin prompt hooks, but output styles are a built-in setting it doesn't skip.<br>
+            · It keeps a built-in Claude Code <b>output style</b> (<code>~/.claude/output-styles/highlighted.md</code>) with the marker rules, (step 1). While off, the file just says "answer normally". You switch that style on once in your personal <code>~/.claude/settings.json</code> (the plugin never changes your settings itself; <code>/config</code> also works, but inside a project it only saves the choice for that project). About 280 tokens in Claude's instructions, cached, read when a session starts.<br>
             · <code>ui.render</code> on <code>AssistantMessage</code> redraws each finished reply block with Claude Code's own <code>Text</code> and <code>Markdown</code> elements (steps 2–3).<br>
             · <code>command.run</code> adds <code>/highlight</code>, which opens this page or switches on/off.</dd>
         <dt>How it's switched on</dt>

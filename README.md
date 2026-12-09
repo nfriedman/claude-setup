@@ -18,7 +18,7 @@ Colors the important lines in Claude's replies: `▶ ACTION:`, `⚠ RISK:`, `★
    ```
 2. Ask Claude, once per computer:
    *"Set outputStyle to Highlighted in my user settings file ~/.claude/settings.json"*
-   (Plugins may not change settings themselves, and `/config` inside a project saves it for that project only.)
+   The plugin never changes your Claude settings itself; you turn this on, once. (`/config` also works, but inside a project folder it saves the choice for that project only.)
 3. Run `/highlight on` (or `/highlight` to open the panel and flip the switch).
 4. Start a new session: `/exit`, then `claude` (or `claude --continue` to keep the conversation).
 
