@@ -24,6 +24,7 @@ type Part = { kind: 'md'; text: string } | { kind: 'mark'; cat: Category; text: 
 const PANEL_PORT = 4790
 let cfg: Config | undefined
 let cfgPath = ''
+let configDir = '' // Claude's settings folder: $CLAUDE_CONFIG_DIR, else ~/.claude
 let cfgStamp = -1
 let marker: RegExp | null = null
 let panelRunning = false
@@ -90,7 +91,8 @@ const STYLE_NAME = 'Highlighted'
 // Make the output style file and the settings switch match the config. Writes only what changed.
 async function syncOutputStyle($: EngineInterface, c: Config) {
   const isOn = c.enabled && c.categories.some(x => x.enabled)
-  const stylePath = `${home}/.claude/output-styles/highlighted.md`
+  // Output styles are read from the active settings folder, which is not ~/.claude when CLAUDE_CONFIG_DIR is set
+  const stylePath = `${configDir}/output-styles/highlighted.md`
   const style = [
     '---',
     `name: ${STYLE_NAME}`,
@@ -113,7 +115,8 @@ async function syncOutputStyle($: EngineInterface, c: Config) {
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     home = (await $.env.get('HOME')) ?? (await $.env.get('USERPROFILE')) ?? ''
-    cfgPath = `${home}/.claude/highlight-markers.json`
+    configDir = ((await $.env.get('CLAUDE_CONFIG_DIR')) || `${home}/.claude`).replace(/\/+$/, '')
+    cfgPath = `${home}/.claude/highlight-markers.json` // shared by every settings folder, so colors match everywhere
     const load = async () => {
       try {
         if (!(await $.fs.exists(cfgPath))) {
@@ -176,7 +179,7 @@ export const register: Register = on => {
       // must be in the personal (user) settings to work in every project; /config inside a project saves it for that project only
       const userSettings = await $.settings.read({ source: 'user' })
       const setup = userSettings.outputStyle === STYLE_NAME ? ''
-        : '\nOne-time setup for all projects: ask Claude "Set outputStyle to Highlighted in my user settings file ~/.claude/settings.json", then start a new session.'
+        : `\nOne-time setup for all projects: ask Claude "Set outputStyle to Highlighted in my user settings file ${configDir.replace(home, '~')}/settings.json", then start a new session.`
       return { text: (arg === 'on'
         ? 'Highlighting is on. Colors apply right away; Claude starts using the markers in new sessions.'
         : 'Highlighting is off. Colors stop right away; new sessions start without the markers.') + setup }
